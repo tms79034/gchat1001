@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chatter — Realtime Chat with Registration</title>
+  <!-- Tailwind (CDN) for quick, clean styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { color-scheme: light dark; }
+    html, body { height: 100%; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"; }
+    .glass { background: rgba(255,255,255,0.65); backdrop-filter: blur(10px); }
+    .dark .glass { background: rgba(17,24,39,0.55); }
+    /* Simple message list autoscroll container */
+    #messages { scroll-behavior: smooth; }
+  </style>
+</head>
+<body class="min-h-full bg-gradient-to-br from-slate-50 to-slate-200 dark:from-slate-900 dark:to-slate-800">
+  <div class="max-w-5xl mx-auto p-4 md:p-8">
+    <header class="flex items-center justify-between mb-4">
+      <h1 class="text-2xl md:text-3xl font-bold tracking-tight">💬 Chatter</h1>
+      <div class="flex items-center gap-2">
+        <button id="logoutBtn" class="hidden px-3 py-2 rounded-2xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-sm font-semibold shadow hover:opacity-90">Log out</button>
+        <button id="themeBtn" class="px-3 py-2 rounded-2xl glass shadow text-sm font-semibold">Toggle theme</button>
+      </div>
+    </header>
+
+    <!-- Auth Panels -->
+    <section id="authPanel" class="grid md:grid-cols-2 gap-6">
+      <!-- Sign Up -->
+      <div class="glass rounded-2xl p-6 shadow">
+        <h2 class="text-xl font-semibold mb-4">Create account</h2>
+        <form id="signupForm" class="space-y-3">
+          <div>
+            <label class="block text-sm font-medium mb-1" for="signupName">Display name</label>
+            <input id="signupName" type="text" required placeholder="Ada Lovelace" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1" for="signupEmail">Email</label>
+            <input id="signupEmail" type="email" required placeholder="you@example.com" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1" for="signupPassword">Password</label>
+            <input id="signupPassword" type="password" minlength="6" required placeholder="••••••••" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 px-3 py-2" />
+          </div>
+          <button class="w-full rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 py-2 font-semibold shadow hover:opacity-90">Sign up</button>
+          <p id="signupError" class="text-sm text-rose-600 dark:text-rose-400"></p>
+        </form>
+      </div>
+
+      <!-- Log In -->
+      <div class="glass rounded-2xl p-6 shadow">
+        <h2 class="text-xl font-semibold mb-4">Log in</h2>
+        <form id="loginForm" class="space-y-3">
+          <div>
+            <label class="block text-sm font-medium mb-1" for="loginEmail">Email</label>
+            <input id="loginEmail" type="email" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1" for="loginPassword">Password</label>
+            <input id="loginPassword" type="password" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 px-3 py-2" />
+          </div>
+          <button class="w-full rounded-xl bg-indigo-600 text-white py-2 font-semibold shadow hover:opacity-90">Log in</button>
+          <p id="loginError" class="text-sm text-rose-600 dark:text-rose-400"></p>
+        </form>
+        <p class="text-xs text-slate-500 mt-3">Tip: enable <span class="font-medium">Email/Password</span> in Firebase Authentication.</p>
+      </div>
+    </section>
+
+    <!-- Chat Panel -->
+    <section id="chatPanel" class="hidden grid grid-rows-[auto,1fr,auto] gap-4">
+      <div class="glass rounded-2xl p-4 flex items-center justify-between shadow">
+        <div>
+          <p class="text-sm text-slate-500">Signed in as</p>
+          <p id="userDisplay" class="font-semibold"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="roomSelect" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 px-3 py-2">
+            <option value="general">#general</option>
+            <option value="tech">#tech</option>
+            <option value="random">#random</option>
+          </select>
+          <button id="clearBtn" class="rounded-xl px-3 py-2 text-sm glass shadow">Clear local cache</button>
+        </div>
+      </div>
+
+      <div id="messages" class="glass rounded-2xl p-4 shadow overflow-y-auto h-[60vh]"></div>
+
+      <form id="messageForm" class="glass rounded-2xl p-2 shadow grid grid-cols-[1fr,auto] gap-2">
+        <input id="messageInput" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 px-3 py-2" placeholder="Type a message and hit Enter…" />
+        <button class="rounded-xl bg-indigo-600 text-white px-4 py-2 font-semibold">Send</button>
+      </form>
+    </section>
+
+    <footer class="mt-6 text-center text-xs text-slate-500">
+      <p>Built with Firebase Auth + Firestore. Public rooms for demo purposes.</p>
+    </footer>
+  </div>
+
+  <!-- Firebase (ESM modules over CDN) -->
+  <script type="module">
+    // 1) Replace with your Firebase project config (Firebase Console → Project settings → General → Your apps)
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    // 2) Import Firebase SDKs
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { 
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      onAuthStateChanged,
+      signOut,
+      updateProfile
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { 
+      getFirestore,
+      collection,
+      addDoc,
+      query,
+      orderBy,
+      limit,
+      onSnapshot,
+      serverTimestamp,
+      where
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // 3) Init
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // ---------- UI Helpers ----------
+    const $ = (id) => document.getElementById(id);
+    const authPanel = $("authPanel");
+    const chatPanel = $("chatPanel");
+    const logoutBtn = $("logoutBtn");
+    const themeBtn = $("themeBtn");
+    const clearBtn = $("clearBtn");
+    const userDisplay = $("userDisplay");
+    const messagesEl = $("messages");
+    const messageForm = $("messageForm");
+    const messageInput = $("messageInput");
+    const roomSelect = $("roomSelect");
+
+    function setSignedInUI(user) {
+      if (user) {
+        userDisplay.textContent = `${user.displayName || "Anonymous"} • ${user.email}`;
+        authPanel.classList.add("hidden");
+        chatPanel.classList.remove("hidden");
+        logoutBtn.classList.remove("hidden");
+      } else {
+        authPanel.classList.remove("hidden");
+        chatPanel.classList.add("hidden");
+        logoutBtn.classList.add("hidden");
+      }
+    }
+
+    function messageBubble({ name, text, uid, createdAt }) {
+      const wrap = document.createElement("div");
+      wrap.className = "mb-3";
+      const bubble = document.createElement("div");
+      bubble.className = "max-w-[85%] rounded-2xl px-3 py-2 shadow glass";
+      if (uid === (auth.currentUser && auth.currentUser.uid)) {
+        wrap.classList.add("flex", "justify-end");
+        bubble.classList.add("bg-indigo-600", "text-white");
+      }
+      const nameEl = document.createElement("div");
+      nameEl.className = "text-xs opacity-70";
+      nameEl.textContent = name || "Anonymous";
+      const textEl = document.createElement("div");
+      textEl.className = "text-sm";
+      textEl.textContent = text;
+      bubble.appendChild(nameEl);
+      bubble.appendChild(textEl);
+      wrap.appendChild(bubble);
+      return wrap;
+    }
+
+    // ---------- Auth ----------
+    $("signupForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("signupError").textContent = "";
+      const name = $("signupName").value.trim();
+      const email = $("signupEmail").value.trim();
+      const password = $("signupPassword").value;
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        if (name) await updateProfile(cred.user, { displayName: name });
+      } catch (err) {
+        $("signupError").textContent = err.message;
+      }
+    });
+
+    $("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("loginError").textContent = "";
+      const email = $("loginEmail").value.trim();
+      const password = $("loginPassword").value;
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (err) {
+        $("loginError").textContent = err.message;
+      }
+    });
+
+    logoutBtn.addEventListener("click", () => signOut(auth));
+
+    // ---------- Theme + local cache ----------
+    themeBtn.addEventListener("click", () => {
+      document.documentElement.classList.toggle("dark");
+      localStorage.setItem("chatter:theme", document.documentElement.classList.contains("dark") ? "dark" : "light");
+    });
+    clearBtn.addEventListener("click", () => {
+      localStorage.removeItem("chatter:room");
+      messagesEl.innerHTML = "";
+    });
+    // Persist theme
+    if (localStorage.getItem("chatter:theme") === "dark") {
+      document.documentElement.classList.add("dark");
+    }
+
+    // ---------- Chat (Firestore) ----------
+    let unsubMessages = null;
+
+    function subscribeToRoom(room) {
+      if (unsubMessages) { unsubMessages(); unsubMessages = null; }
+      messagesEl.innerHTML = "";
+      const q = query(
+        collection(db, "messages"),
+        where("room", "==", room),
+        orderBy("createdAt", "asc"),
+        limit(500)
+      );
+      unsubMessages = onSnapshot(q, (snap) => {
+        messagesEl.innerHTML = "";
+        snap.docChanges().forEach((change) => {
+          if (change.type === "added" || change.type === "modified") {
+            const m = change.doc.data();
+            messagesEl.appendChild(messageBubble(m));
+          }
+        });
+        // Auto-scroll to bottom
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      });
+    }
+
+    roomSelect.addEventListener("change", () => {
+      localStorage.setItem("chatter:room", roomSelect.value);
+      subscribeToRoom(roomSelect.value);
+    });
+
+    messageForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = messageInput.value.trim();
+      if (!text) return;
+      messageInput.value = "";
+      const user = auth.currentUser;
+      if (!user) return;
+      try {
+        await addDoc(collection(db, "messages"), {
+          text,
+          uid: user.uid,
+          name: user.displayName || user.email.split("@")[0],
+          room: roomSelect.value,
+          createdAt: serverTimestamp()
+        });
+      } catch (err) {
+        alert("Failed to send: " + err.message);
+      }
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      setSignedInUI(user);
+      if (user) {
+        // Restore room
+        const savedRoom = localStorage.getItem("chatter:room") || "general";
+        roomSelect.value = savedRoom;
+        subscribeToRoom(savedRoom);
+        messageInput.focus();
+      } else if (unsubMessages) {
+        unsubMessages();
+        unsubMessages = null;
+      }
+    });
+
+    // ---------- Developer Notes ----------
+    // Firestore security rules (restrict to authenticated users, and simple validation):
+    // In Firebase Console → Firestore Database → Rules, set something like:
+    // rules_version = '2';
+    // service cloud.firestore {
+    //   match /databases/{database}/documents {
+    //     match /messages/{docId} {
+    //       allow read: if request.auth != null;
+    //       allow create: if request.auth != null &&
+    //         request.resource.data.text is string &&
+    //         request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000 &&
+    //         request.resource.data.room in ['general','tech','random'] &&
+    //         request.resource.data.uid == request.auth.uid;
+    //       allow update, delete: if false; // Immutable messages for simplicity
+    //     }
+    //   }
+    // }
+    // Also enable Authentication → Sign-in method → Email/Password.
+  </script>
+</body>
+</html>
